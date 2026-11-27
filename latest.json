@@ -5,15 +5,15 @@
   "version": "6.0.9",
   "enabled": false,
   "mandatory": false,
-  "changelog": "Music Experiment Update Service",
+  "changelog": "Address Database Update",
   "platforms": {
     "windows_x64": {
-      "url": "",
-      "sha256": ""
+      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.0.9/MusicExperiment_6.0.9_Windows_Update.zip",
+      "sha256": "13a4b011363c0330dd88f84fa20b623e26f569555b70298c07f51a3ee0648af5"
     },
     "macos_arm64": {
-      "url": "",
-      "sha256": ""
+      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.0.9/MusicExperiment_Mac_5.1.6_to_6.0.9_Direct.zip",
+      "sha256": "64f96975c8a67d6e201931645173c2395463193b3577045f59fe3d8896dc2b7e"
     }
   }
 }
