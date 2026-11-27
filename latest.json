@@ -1,0 +1,19 @@
+{
+  "app": "Music Experiment",
+  "author": "Ahster",
+  "channel": "stable",
+  "version": "6.0.9",
+  "enabled": false,
+  "mandatory": false,
+  "changelog": "Music Experiment Update Service",
+  "platforms": {
+    "windows_x64": {
+      "url": "",
+      "sha256": ""
+    },
+    "macos_arm64": {
+      "url": "",
+      "sha256": ""
+    }
+  }
+}
