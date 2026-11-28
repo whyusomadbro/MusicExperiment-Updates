@@ -2,18 +2,19 @@
   "app": "Music Experiment",
   "author": "Ahster",
   "channel": "stable",
-  "version": "6.3.5",
+  "version": "6.3.6",
   "enabled": true,
   "mandatory": false,
-  "changelog": "Тестовое обновление для проверки нового интерфейса Ahster Update Engine. Функциональных изменений нет.",
+  "changelog": "Переключатель докбара слева/справа. Английский интерфейс (основные разделы, часть динамических сообщений ещё требует перевода). Скругление кнопок закрытия собственных окон.",
   "platforms": {
     "windows_x64": {
-      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.3.5/MusicExperiment_6.3.5_Windows_Update.zip",
-      "sha256": "d2f806ed29954703120b955e06bad93844227c3b77a03e0835994daa8e763d5d"
+      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.3.6/MusicExperiment_6.3.6_Windows_Update.zip",
+      "sha256": "8e94291a0f8e4b2e846366721ac1fd7cac49f22f0438bb591d7b0add974b6d53"
     },
     "macos_arm64": {
-      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.3.5/MusicExperiment_6.3.5_Mac_Update.zip",
-      "sha256": "c40e2a31d1fde00cc64b3d594b497d885410139c27429645dbb4734578b3c40e"
+      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.3.6/MusicExperiment_6.3.6_Mac_Update.zip",
+      "sha256": "08d346f0525666bb6a7ee99561327a8e1af26ae0ecda1a49abd8f9116dcc39a4"
     }
-  }
+  },
+  "changelog_en": "Left/right dockbar switch. English interface for the main sections; some dynamic messages still need translation. Rounded custom close buttons."
 }
