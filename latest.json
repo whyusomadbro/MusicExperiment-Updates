@@ -2,18 +2,18 @@
   "app": "Music Experiment",
   "author": "Ahster",
   "channel": "stable",
-  "version": "6.3.4",
+  "version": "6.3.5",
   "enabled": true,
   "mandatory": false,
-  "changelog": "Индикатор обновления в докбаре.\nАвтоматическая проверка GitHub при запуске.\nОкно с описанием изменений до установки.\nСравнение версий и настройка автоматической проверки.\nЗапрос конфигурации без устаревшего кеша.",
+  "changelog": "Тестовое обновление для проверки нового интерфейса Ahster Update Engine. Функциональных изменений нет.",
   "platforms": {
     "windows_x64": {
-      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.3.4/MusicExperiment_6.3.4_Windows_Update.zip",
-      "sha256": "de5d4c6fb4ebbabfd05cb3cb37f75f120ff1c8ac9f963478f1e2c5575b22e347"
+      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.3.5/MusicExperiment_6.3.5_Windows_Update.zip",
+      "sha256": "d2f806ed29954703120b955e06bad93844227c3b77a03e0835994daa8e763d5d"
     },
     "macos_arm64": {
-      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.3.4/MusicExperiment_6.3.4_Mac_Update.zip",
-      "sha256": "80ef23cdd55f32538ab39618dda5d494e0281eea8dd33355ad8147e504aa7fe4"
+      "url": "https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.3.5/MusicExperiment_6.3.5_Mac_Update.zip",
+      "sha256": "c40e2a31d1fde00cc64b3d594b497d885410139c27429645dbb4734578b3c40e"
     }
   }
 }
