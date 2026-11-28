@@ -1,0 +1,65 @@
+name: Publish 6.3.1 online update test
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-6.3.1.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publish-6-3-1
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified 6.3.0 packages
+        run: |
+          gh release download v6.3.0 --pattern 'MusicExperiment_6.3.0_*_Update.zip'
+          echo '5fb46fceffdf9d26acb90b0463cc6e7d8dcbf13991fa8c3abbbbfcd63fe50462  MusicExperiment_6.3.0_Windows_Update.zip' | sha256sum -c
+          echo '9d4bb0bc3a24d60c8a6ad0b4692bf1145b6bce077af09c81f5fe3a8c09037e04  MusicExperiment_6.3.0_Mac_Update.zip' | sha256sum -c
+      - name: Repackage version-only test
+        run: |
+          python - <<'PY'
+          import zipfile, hashlib, json
+          from pathlib import Path
+          config = json.loads(__import__('subprocess').check_output(['gh','api','repos/'+__import__('os').environ['GH_REPO']+'/contents/latest.json','--jq','.content']).decode().replace('\n','') and __import__('base64').b64decode(__import__('subprocess').check_output(['gh','api','repos/'+__import__('os').environ['GH_REPO']+'/contents/latest.json','--jq','.content'])))
+          assert config['version'] == '6.3.0', 'Unexpected current version'
+          for platform,key,prefix in [('Windows','windows_x64',''),('Mac','macos_arm64','MusicExperiment_Mac_Update/')]:
+              src=Path(f'MusicExperiment_6.3.0_{platform}_Update.zip')
+              dst=Path(f'MusicExperiment_6.3.1_{platform}_Test_Update.zip')
+              changed={prefix+'app.py',prefix+('local_update.py' if platform=='Windows' else 'mac_update.py')}
+              if platform=='Mac': changed.add(prefix+'Build_PKG.command')
+              with zipfile.ZipFile(src) as old, zipfile.ZipFile(dst,'w',compression=zipfile.ZIP_DEFLATED) as new:
+                  assert changed <= set(old.namelist())
+                  for info in old.infolist():
+                      data=old.read(info.filename)
+                      if info.filename in changed:
+                          assert b'6.3.0' in data
+                          data=data.replace(b'6.3.0',b'6.3.1')
+                          if info.filename.endswith('.py'): compile(data,info.filename,'exec')
+                      new.writestr(info,data)
+                  new.writestr(prefix+'RELEASE_6.3.1.txt','Music Experiment 6.3.1 — Online Update Test\nVersion-only test; all functionality unchanged.\n')
+              with zipfile.ZipFile(dst) as z: assert z.testzip() is None
+              config['platforms'][key]={'url':f"https://github.com/{__import__('os').environ['GH_REPO']}/releases/download/v6.3.1/{dst.name}",'sha256':hashlib.sha256(dst.read_bytes()).hexdigest()}
+          config.update(version='6.3.1',enabled=True,mandatory=False,changelog='Online update test; no functional changes')
+          Path('latest.json').write_text(json.dumps(config,indent=2)+'\n')
+          PY
+      - name: Publish test release
+        run: |
+          gh release create v6.3.1 MusicExperiment_6.3.1_*_Test_Update.zip --title 'Music Experiment 6.3.1 — Online Update Test' --notes 'Version-only test. No functional changes.' --target main --latest
+      - name: Verify published binaries before enabling
+        run: |
+          mkdir verify
+          gh release download v6.3.1 --pattern 'MusicExperiment_6.3.1_*_Test_Update.zip' --dir verify
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          for p in json.loads(Path('latest.json').read_text())['platforms'].values():
+              assert hashlib.sha256((Path('verify')/p['url'].split('/')[-1]).read_bytes()).hexdigest()==p['sha256']
+          PY
+          old=$(gh api "repos/$GH_REPO/contents/latest.json" --jq .sha)
+          gh api --method PUT "repos/$GH_REPO/contents/latest.json" -f message='Activate 6.3.1 online update test' -f sha="$old" -f branch=main -f content="$(base64 -w0 latest.json)"
