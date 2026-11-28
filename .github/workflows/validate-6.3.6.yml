@@ -1,0 +1,96 @@
+name: Validate 6.3.6 Interface
+on:
+  push:
+    paths:
+      - '.github/workflows/validate-6.3.6.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch verified base packages and pinned patch
+        run: |
+          gh release download v6.3.5 --pattern 'MusicExperiment_6.3.5_*_Update.zip'
+          gh api "repos/$GH_REPO/contents/latest.json" --jq .content | base64 -d > latest.json
+          gh api "repos/$GH_REPO/contents/release_tools/patch_636.py?ref=78264ab17479c41e38b684d07f29261943c59209" --jq .content | base64 -d > patch.py
+      - name: Build and verify both source packages
+        run: python patch.py
+      - name: Validate interface and update logic without desktop dependencies
+        run: |
+          python - <<'PY'
+          import ast, json, zipfile, tempfile, re, hashlib
+          from pathlib import Path
+          import patch
+          class QApplication:
+              @classmethod
+              def instance(cls):return cls
+              @classmethod
+              def property(cls,key):return cls.lang
+              lang='en'
+          for platform,prefix in [('Windows',''),('Mac','MusicExperiment_Mac_Update/')]:
+              with zipfile.ZipFile(f'MusicExperiment_6.3.6_{platform}_Update.zip') as z:
+                  s=z.read(prefix+'app.py').decode()
+                  tree=ast.parse(s)
+                  cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='App')
+                  functions=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('ui_tr','ui_tr_list','interface_preferences','online_manifest','online_version')]
+                  funcs={n.name:n for n in cls.body if isinstance(n,ast.FunctionDef)}
+                  with tempfile.TemporaryDirectory() as d:
+                      ns={'QApplication':QApplication,'Path':Path,'json':json,'ME_UI_PREFS':Path(d)/'ui.json','ME_TRANSLATIONS':patch.TRANSLATIONS,'ONLINE_VERSION':'6.3.6','ONLINE_REPO':'whyusomadbro/MusicExperiment-Updates'}
+                      selected=functions+[funcs['set_dock_side'],funcs['store_interface_pref']]
+                      exec(compile(ast.Module(body=selected,type_ignores=[]),'test','exec'),ns)
+                      class Layout:
+                          def __init__(self):self.widgets=['dock','content'];self.stretch={}
+                          def removeWidget(self,w):self.widgets.remove(w)
+                          def insertWidget(self,i,w):self.widgets.insert(i,w)
+                          def setStretch(self,i,n):self.stretch[i]=n
+                      class Owner:
+                          _dock_widget='dock'
+                          _dock_layout=Layout()
+                          store_interface_pref=ns['store_interface_pref']
+                      owner=Owner()
+                      ns['set_dock_side'](owner,True)
+                      assert owner._dock_layout.widgets==['content','dock']
+                      assert owner._dock_layout.stretch=={0:1,1:0}
+                      assert ns['interface_preferences']()['dock_right'] is True
+                      ns['set_dock_side'](owner,False)
+                      assert owner._dock_layout.widgets==['dock','content']
+                      assert ns['interface_preferences']()['dock_right'] is False
+                      owner.store_interface_pref('language','en')
+                      assert ns['interface_preferences']()['language']=='en'
+                      assert ns['ui_tr']('Настройки')=='Settings'
+                      assert ns['ui_tr']('Доступна версия 6.3.7')=='Version available: 6.3.7'
+                      assert ns['ui_tr']('31 сек.')=='31 sec.'
+                      assert ns['ui_tr']('track.mp3')=='track.mp3'
+                      QApplication.lang='ru'
+                      assert ns['ui_tr']('Настройки')=='Настройки'
+                      QApplication.lang='en'
+                      data={'app':'Music Experiment','channel':'stable','version':'6.3.7','enabled':True,'changelog':'RU','changelog_en':'EN','platforms':{'windows_x64':{'url':'https://github.com/whyusomadbro/MusicExperiment-Updates/releases/download/v6.3.7/MusicExperiment_6.3.7_Windows_Update.zip','sha256':'a'*64}}}
+                      item,status=ns['online_manifest'](data,'windows_x64')
+                      assert item['version']=='6.3.7' and item['changelog_en']=='EN'
+                      assert ns['online_manifest'](data,'windows_x64','6.3.7')[0] is None
+                  print(platform, 'layout, persistence, localization and online manifest tests passed')
+                  basefile=f'MusicExperiment_6.3.5_{platform}_Update.zip'
+                  with zipfile.ZipFile(basefile) as old:
+                      base=old.read(prefix+'app.py').decode()
+                      print(platform,'source SHA-256',hashlib.sha256(base.encode()).hexdigest())
+                      raw=ast.parse(base)
+                      strings=sorted({n.value for n in ast.walk(raw) if isinstance(n,ast.Constant) and isinstance(n.value,str) and re.search('[А-Яа-яЁё]',n.value) and not re.search(r'\b(?:SELECT|UPDATE|INSERT|DELETE|CREATE|WHERE)\b',n.value) and n.value not in patch.TRANSLATIONS})
+                      print('Unmapped literals (including internal keys):',len(strings))
+                      for x in strings:print('UNMAPPED:',repr(x))
+                      for filename in ['local_update.py','mac_update.py','legacy.py']:
+                          if prefix+filename not in old.namelist():continue
+                          source=old.read(prefix+filename).decode()
+                          print('AUXILIARY:',platform,filename,len(source))
+                          aux=ast.parse(source)
+                          if filename!='legacy.py':
+                              for n in ast.walk(aux):
+                                  if isinstance(n,ast.Constant) and isinstance(n.value,str) and re.search('[А-Яа-яЁё]',n.value):print('AUX_STRING:',repr(n.value)[:600])
+                          for line in source.splitlines():
+                              if filename!='legacy.py' and ('close' in line.lower() or 'QDialog' in line or 'QPushButton' in line or 'QLabel' in line or 'QMessageBox' in line):
+                                  print('AUX_UI:',line[:600])
+          PY
