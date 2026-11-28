@@ -1,0 +1,94 @@
+name: Publish 6.3.3 online update test
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-6.3.3.yml'
+permissions:
+  contents: write
+concurrency:
+  group: publish-6-3-3
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified base
+        run: |
+          gh release download v6.3.0 --pattern 'MusicExperiment_6.3.0_*_Update.zip'
+          echo '5fb46fceffdf9d26acb90b0463cc6e7d8dcbf13991fa8c3abbbbfcd63fe50462  MusicExperiment_6.3.0_Windows_Update.zip' | sha256sum -c
+          echo '9d4bb0bc3a24d60c8a6ad0b4692bf1145b6bce077af09c81f5fe3a8c09037e04  MusicExperiment_6.3.0_Mac_Update.zip' | sha256sum -c
+      - name: Reproduce fixed 6.3.2 as version 6.3.3
+        run: |
+          python - <<'PY'
+          import zipfile, hashlib, json, os, subprocess, base64
+          from pathlib import Path
+          config=json.loads(base64.b64decode(subprocess.check_output(['gh','api','repos/'+os.environ['GH_REPO']+'/contents/latest.json','--jq','.content'])))
+          assert config['version']=='6.3.1'
+          for platform,key,prefix,hashes in [
+              ('Windows','windows_x64','',{'app.py':'3342a1d3a7808cfef48ca9476eeefe92c7634f395ebe11d39c13f443e4782054','local_update.py':'578e39d93bd67442793cdd8647f2597b24520a04e2ccf3b55c98f042295ceb17'}),
+              ('Mac','macos_arm64','MusicExperiment_Mac_Update/',{'app.py':'ed87a2f5697e780cef3bc0507a4154a34bc85a3adcbacec631bc39124b0ae448','mac_update.py':'b84662258af2815e93ada4abbfa5834cd66d9d30b6c5bc8deeeaa478bf08f661','Build_PKG.command':'778d52b618340fb7c53c43f8e1921646e2497e2e617026f8ad88aed3d4fb63e2'})]:
+              src=Path(f'MusicExperiment_6.3.0_{platform}_Update.zip')
+              dst=Path(f'MusicExperiment_6.3.3_{platform}_Update.zip')
+              with zipfile.ZipFile(src) as old, zipfile.ZipFile(dst,'w',compression=zipfile.ZIP_DEFLATED) as new:
+                  assert all(prefix+n in old.namelist() for n in hashes)
+                  for info in old.infolist():
+                      data=old.read(info.filename)
+                      name=info.filename.removeprefix(prefix)
+                      if name in hashes:
+                          s=data.decode().replace('6.3.0','6.3.3')
+                          if name=='app.py':
+                              start=s.index(" item=data.get('platforms',{}).get(platform_key,{})")
+                              end=s.index('\n\ndef online_fetch',start)
+                              s=s[:start]+""" if platform_key not in ('windows_x64','macos_arm64'):raise ValueError('Неподдерживаемая платформа')
+           platforms=data.get('platforms')
+           if not isinstance(platforms,dict):raise ValueError('Нет списка платформ в конфигурации')
+           item=platforms.get(platform_key)
+           if not isinstance(item,dict):raise ValueError('Нет обновления для этой платформы')
+           stem='MusicExperiment_'+version+('_Windows' if platform_key=='windows_x64' else '_Mac')
+           base='https://github.com/'+ONLINE_REPO+'/releases/download/v'+version+'/'
+           url=item.get('url'); allowed={base+stem+suffix:stem+suffix for suffix in ('_Update.zip','_Test_Update.zip')}
+           if not isinstance(url,str) or url not in allowed:raise ValueError('Недопустимая ссылка GitHub Releases для версии '+version+' и платформы '+platform_key)
+           checksum=item.get('sha256')
+           if not isinstance(checksum,str) or not re.fullmatch(r'[0-9a-fA-F]{64}',checksum):raise ValueError('Некорректный формат SHA-256: требуется 64 шестнадцатеричных символа')
+           return dict(version=version,url=url,sha256=checksum.lower(),filename=allowed[url]),'Доступна версия '+version
+          """+s[end:]
+                              start=s.index("    msg,manual=value;self.online_set_status('Ошибка обновления: '+msg)")
+                              end=s.index("   elif kind=='downloaded':",start)
+                              # preserve the actual indentation of the next branch
+                              if s[end-1]==' ': end-=1
+                              s=s[:start]+"""    msg,manual=value;self.online_item=None;self.online_set_status('Ошибка обновления: '+msg)
+              try:
+               log=Path(BASE)/'online_update.log'
+               with log.open('a',encoding='utf-8') as f:f.write(time.strftime('%Y-%m-%d %H:%M:%S')+' | '+ONLINE_VERSION+' | '+sys.platform+' | '+msg+'\\n')
+              except OSError:pass
+              if manual:
+               d,l=self.modal_card('Ошибка обновления','download');d.setMinimumWidth(420);label=self.lab(msg);label.setWordWrap(True);l.addWidget(label);l.addWidget(self.lab('Проверка безопасности не отключена.','muted'));l.addWidget(self.button('Понятно',d.accept,'primary'));d.exec();d.deleteLater()
+          """+s[end:]
+                          data=s.encode()
+                          assert hashlib.sha256(data).hexdigest()==hashes[name], (platform,name,hashlib.sha256(data).hexdigest())
+                          if name.endswith('.py'):compile(data,name,'exec')
+                      new.writestr(info,data)
+                  new.writestr(prefix+'RELEASE_6.3.1.txt','Music Experiment 6.3.1 — Online Update Test\nVersion-only test; all functionality unchanged.\n')
+                  new.writestr(prefix+'RELEASE_6.3.2.txt','Online update validation: standard and test asset names; error diagnostics and themed dialog.\n')
+                  new.writestr(prefix+'RELEASE_6.3.3.txt','Version-only online update test.\n')
+              with zipfile.ZipFile(dst) as z:assert z.testzip() is None
+              config['platforms'][key]={'url':f"https://github.com/{os.environ['GH_REPO']}/releases/download/v6.3.3/{dst.name}",'sha256':hashlib.sha256(dst.read_bytes()).hexdigest()}
+          config.update(version='6.3.3',enabled=True,mandatory=False,changelog='Online update test based on fixed 6.3.2')
+          Path('latest.json').write_text(json.dumps(config,indent=2)+'\n')
+          PY
+      - name: Publish and verify
+        run: |
+          gh release create v6.3.3 MusicExperiment_6.3.3_*_Update.zip --title 'Music Experiment 6.3.3 — Online Update Test' --notes 'Version-only test based on 6.3.2.' --target main --latest
+          mkdir verify
+          gh release download v6.3.3 --pattern 'MusicExperiment_6.3.3_*_Update.zip' --dir verify
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          for p in json.loads(Path('latest.json').read_text())['platforms'].values():
+              assert hashlib.sha256((Path('verify')/p['url'].split('/')[-1]).read_bytes()).hexdigest()==p['sha256']
+          PY
+          old=$(gh api "repos/$GH_REPO/contents/latest.json" --jq .sha)
+          gh api --method PUT "repos/$GH_REPO/contents/latest.json" -f message='Activate 6.3.3 online update test' -f sha="$old" -f branch=main -f content="$(base64 -w0 latest.json)"
