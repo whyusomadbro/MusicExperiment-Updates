@@ -534,7 +534,6 @@ A/B оригинал|A/B original
 Общие диалоги и уведомления используют единое оформление.|Dialogs and notifications use a consistent design.
 Выберите язык приложения|Choose application language
 Только из библиотеки|Library only
-Не удалось добавить:\n|Could not add:\n
 Готово · |Done · 
  · экономия | · savings 
  участков · | regions · 
