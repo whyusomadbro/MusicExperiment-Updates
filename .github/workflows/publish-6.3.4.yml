@@ -1,0 +1,39 @@
+name: Publish 6.3.4 Online Experience
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-6.3.4.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publish-6-3-4
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch verified base and release script
+        run: |
+          gh release download v6.3.3 --pattern 'MusicExperiment_6.3.3_*_Update.zip'
+          gh api "repos/$GH_REPO/contents/release_tools/patch_634.py?ref=328a2332ab39173ebb857c84ef07ed6e1accac96" --jq .content | base64 -d > patch.py
+      - name: Build and verify ZIP packages
+        run: python patch.py
+      - name: Publish new release
+        run: |
+          gh release create v6.3.4 MusicExperiment_6.3.4_*_Update.zip --title 'Music Experiment 6.3.4 — Online Experience' --notes 'Animated dockbar update indicator; automatic startup check; release notes before installation; cache bypass.' --target main --latest
+      - name: Verify published binaries and activate
+        run: |
+          mkdir verify
+          gh release download v6.3.4 --pattern 'MusicExperiment_6.3.4_*_Update.zip' --dir verify
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          for p in json.loads(Path('latest.json').read_text())['platforms'].values():
+              assert hashlib.sha256((Path('verify')/p['url'].split('/')[-1]).read_bytes()).hexdigest()==p['sha256']
+          PY
+          old=$(gh api "repos/$GH_REPO/contents/latest.json" --jq .sha)
+          gh api --method PUT "repos/$GH_REPO/contents/latest.json" -f message='Activate verified 6.3.4 online update' -f sha="$old" -f branch=main -f content="$(base64 -w0 latest.json)"
