@@ -1,0 +1,65 @@
+name: Publish 6.3.5 Update Test
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-6.3.5.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publish-6-3-5
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch and verify base packages
+        run: |
+          gh release download v6.3.4 --pattern 'MusicExperiment_6.3.4_*_Update.zip'
+          gh api "repos/$GH_REPO/contents/latest.json" --jq .content | base64 -d > latest.json
+      - name: Build version-only update
+        run: |
+          python - <<'PY'
+          import json, hashlib, zipfile, os
+          from pathlib import Path
+          config=json.loads(Path('latest.json').read_text())
+          assert config['version']=='6.3.4'
+          for platform,key,prefix in [('Windows','windows_x64',''),('Mac','macos_arm64','MusicExperiment_Mac_Update/')]:
+              src=Path(f'MusicExperiment_6.3.4_{platform}_Update.zip')
+              dst=Path(f'MusicExperiment_6.3.5_{platform}_Update.zip')
+              assert hashlib.sha256(src.read_bytes()).hexdigest()==config['platforms'][key]['sha256']
+              with zipfile.ZipFile(src) as old, zipfile.ZipFile(dst,'w',compression=zipfile.ZIP_DEFLATED) as new:
+                  assert prefix+'app.py' in old.namelist()
+                  for info in old.infolist():
+                      data=old.read(info.filename)
+                      name=info.filename.removeprefix(prefix)
+                      if name in ('app.py','local_update.py','mac_update.py','Build_PKG.command'):
+                          # Preserve intro marker and UI behavior; update other version references.
+                          data=data.replace(b'6.3.4-online-update',b'__KEEP_INTRO_MARKER__').replace(b'6.3.4',b'6.3.5').replace(b'__KEEP_INTRO_MARKER__',b'6.3.4-online-update')
+                          if name.endswith('.py'):compile(data,name,'exec')
+                      if name=='app.py':assert b'6.3.5' in data
+                      new.writestr(info,data)
+                  new.writestr(prefix+'RELEASE_6.3.5.txt','Version-only update test. No functional changes.\n')
+              with zipfile.ZipFile(dst) as z:assert z.testzip() is None
+              config['platforms'][key]={'url':f"https://github.com/{os.environ['GH_REPO']}/releases/download/v6.3.5/{dst.name}",'sha256':hashlib.sha256(dst.read_bytes()).hexdigest()}
+          config.update(version='6.3.5',enabled=True,mandatory=False,changelog='Тестовое обновление для проверки нового интерфейса Ahster Update Engine. Функциональных изменений нет.')
+          Path('latest.json').write_text(json.dumps(config,indent=2,ensure_ascii=False)+'\n')
+          PY
+      - name: Publish new release
+        run: |
+          gh release create v6.3.5 MusicExperiment_6.3.5_*_Update.zip --title 'Music Experiment 6.3.5 — Update Test' --notes 'Version-only update for testing the update interface. No functional changes.' --target main --latest
+      - name: Verify published binaries and activate
+        run: |
+          mkdir verify
+          gh release download v6.3.5 --pattern 'MusicExperiment_6.3.5_*_Update.zip' --dir verify
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          for p in json.loads(Path('latest.json').read_text())['platforms'].values():
+              assert hashlib.sha256((Path('verify')/p['url'].split('/')[-1]).read_bytes()).hexdigest()==p['sha256']
+          PY
+          old=$(gh api "repos/$GH_REPO/contents/latest.json" --jq .sha)
+          gh api --method PUT "repos/$GH_REPO/contents/latest.json" -f message='Activate verified 6.3.5 update test' -f sha="$old" -f branch=main -f content="$(base64 -w0 latest.json)"
