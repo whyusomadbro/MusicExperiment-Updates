@@ -497,8 +497,63 @@ AI-изображения|AI images
 Удалить обложки (|Delete covers (
 Оформление интерфейса|Interface appearance"""
 TRANSLATIONS = dict(line.split('|',1) for line in PAIRS.splitlines())
+TRANSLATIONS.update(dict(line.split('|',1) for line in """Автоматическая установка Deno не удалась. Проверьте подключение к интернету и доступность winget / Homebrew.|Automatic Deno installation failed. Check your internet connection and availability of winget / Homebrew.
+История до 6.2.1: дата по файлу, если запись не содержит даты; удалённые файлы без даты учитываются только за всё время.|History before 6.2.1: the file date is used if no record date is available; deleted files without dates count only toward all-time totals.
+При первой генерации движок и стандартная модель устанавливаются автоматически. Требуется интернет и свободное место. Последующие запуски локальные.|The engine and default model are installed automatically on first generation. Internet access and free space are required. Later runs are local.
+Сначала установите официальный автономный yt-dlp через кнопку рядом. Встроенный обновляется вместе с приложением.|Install the official standalone yt-dlp using the adjacent button. The bundled copy updates with the application.
+Установить выбранный исполняемый файл? Используйте только официальный релиз yt-dlp из доверенного источника.|Install the selected executable? Use only an official yt-dlp release from a trusted source.
+Порт 8188 занят другим ComfyUI без SDXL. Закройте его и повторите.|Port 8188 is occupied by another ComfyUI instance without SDXL. Close it and retry.
+Для автоматической установки выберите стандартную модель SDXL: |For automatic setup, select the standard SDXL model: 
+Файл сохранён, ошибка записи истории/библиотеки: |File saved, but writing history/library failed: 
+Не удалось определить длительность: |Could not determine duration: 
+. Установите FFmpeg / FFprobe и проверьте PATH.|. Install FFmpeg / FFprobe and check PATH.
+Перетащи сюда новую версию EXE / ZIP или нажми для выбора|Drop a new EXE / ZIP here or click to select
+Перетащи аудиофайлы сюда из Проводника Windows или нажми «Добавить»|Drop audio files here from Windows Explorer or click Add
+https://youtu.be/... — по одной ссылке на строку|https://youtu.be/... — one URL per line
+Медиа (*.mp4 *.mov *.mkv *.webm *.avi *.mp3 *.wav *.flac *.m4a *.aac *.ogg *.opus *.aiff *.wma)|Media (*.mp4 *.mov *.mkv *.webm *.avi *.mp3 *.wav *.flac *.m4a *.aac *.ogg *.opus *.aiff *.wma)
+Аудио (*.mp3 *.wav *.flac *.m4a *.ogg *.aac *.aiff *.aif *.opus *.wma)|Audio (*.mp3 *.wav *.flac *.m4a *.ogg *.aac *.aiff *.aif *.opus *.wma)
+Изображения (*.png *.jpg *.jpeg *.webp *.bmp)|Images (*.png *.jpg *.jpeg *.webp *.bmp)
+Выберите оригиналы, версии которых нужно архивировать|Select originals whose versions should be archived
+Исходник недоступен: |Original unavailable: 
+A/B оригинал|A/B original
+Код ошибки |Error code 
+Удалена|Deleted
+Ошибка обработки|Processing error
+Задачи |Tasks 
+Выбрано: 0|Selected: 0
+Эксперимент 1 · |Experiment 1 · 
+Эксперимент 2 · |Experiment 2 · 
+)? PNG будут перемещены в системную корзину. Отсутствующие файлы будут удалены только из истории.|)? PNG files will be moved to the system trash. Missing files will be removed only from history.
+Убрать выбранные записи из истории? Файлы останутся.|Remove selected records from history? Files will be kept.
+Тестовое обновление для проверки нового интерфейса Ahster Update Engine. Функциональных изменений нет.|Test update for the new Ahster Update Engine interface. No functional changes.
+Докбар слева или справа|Left or right dockbar
+Положение панели можно менять в настройках без перезапуска.|Change the dockbar position in settings without restarting.
+Английский интерфейс|English interface
+Выбор языка в настройках. Часть дополнительных сообщений ещё требует перевода.|Choose the language in settings. Some additional messages still need translation.
+Скруглённые кнопки закрытия|Rounded close buttons
+Общие диалоги и уведомления используют единое оформление.|Dialogs and notifications use a consistent design.
+Выберите язык приложения|Choose application language
+Только из библиотеки|Library only
+Не удалось добавить:\n|Could not add:\n
+Готово · |Done · 
+ · экономия | · savings 
+ участков · | regions · 
+ адресов · | addresses · 
+Сжатие · |Compression · 
+Удалить |Delete 
+Переименовать |Rename 
+Очередь обработки · |Processing queue · 
+ · Расчёт размера…| · Estimating size…
+Установить|Install
+Настройки интерфейса|Interface settings
+Текущая версия|Current version
+Обновить|Update
+Да|Yes
+Нет|No
+  ·  |  ·  
+Новая версия доступна|New version available""".splitlines()))
 # Deliberately keep English selection labels readable in either language.
-TRANSLATIONS.update({'Русский':'Русский','English':'English'})
+TRANSLATIONS.update({'Русский':'Русский','English':'English','Не удалось добавить:\n':'Could not add:\n'})
 def replace_once(s,a,b):
     if s.count(a)!=1: raise RuntimeError('Expected exactly one anchor: '+a[:120])
     return s.replace(a,b,1)
@@ -521,8 +576,11 @@ def ui_tr(value):
  if value in ME_TRANSLATIONS:return ME_TRANSLATIONS[value]
  # Translate only known full phrases, not individual words inside filenames.
  for key in sorted(ME_TRANSLATIONS,key=len,reverse=True):
-  if len(key)>=8 and (key.endswith(' ') or key.startswith(' ')) and key in value:
+  if len(key)>=7 and (key.endswith((' ', '\\n', '(')) or key.startswith(' ') or key.endswith(':')) and key in value:
    value=value.replace(key,ME_TRANSLATIONS[key])
+ import re
+ for ru,en in [('сек.','sec.'),('мин','min'),('МБ','MB'),('ГБ','GB'),('с','s'),('ч','h')]:
+  value=re.sub(r'(?<=\\d) '+re.escape(ru)+r'(?![А-Яа-яЁё])',' '+en,value)
  return value
 def ui_tr_list(values):return [ui_tr(x) for x in values]
 ''')
@@ -553,6 +611,27 @@ def ui_tr_list(values):return [ui_tr(x) for x in values]
     s=replace_once(s,"super().addItem(icon(key,'#526c80' if QApplication.instance().property('meTheme')=='light' else MUTED,18),*args)","super().addItem(icon(key,'#526c80' if QApplication.instance().property('meTheme')=='light' else MUTED,18),ui_tr(args[0]),*args[1:])")
     s=replace_once(s,"return WELCOME_TIPS[index]","return ui_tr(WELCOME_TIPS[index])")
     s=replace_once(s,"t.horizontalHeaderItem(0).text()=='Песня'","t.horizontalHeaderItem(0).text()==ui_tr('Песня')")
+    # Keep translated labels separate from underlying database states.
+    s=replace_once(s,"t.setHorizontalHeaderLabels(cols)","t.setHorizontalHeaderLabels(ui_tr_list(cols))")
+    s=replace_once(s,"for c,v in enumerate(vals):i=QTableWidgetItem(str(v));","for c,v in enumerate(vals):i=QTableWidgetItem(ui_tr(str(v)) if t.horizontalHeaderItem(c) and t.horizontalHeaderItem(c).text()==ui_tr('Статус') else str(v));")
+    s=replace_once(s,"v,ok=QInputDialog.getItem(self,'Статус','Выбери статус',['Новая','Обработана','Прослушана','Одобрена'],0,False)","states=['Новая','Обработана','Прослушана','Одобрена'];labels=ui_tr_list(states);v,ok=QInputDialog.getItem(self,'Статус','Выбери статус',labels,0,False)\n   if ok:v=states[labels.index(v)]")
+    s=replace_once(s,"header.setText(('▾  ' if on else '▸  ')+name)","header.setText(('▾  ' if on else '▸  ')+ui_tr(name))")
+    s=replace_once(s,"b=LibraryDropTab(label,self,key);","b=LibraryDropTab(label,self,key);b.setText(ui_tr(label));")
+    s=replace_once(s,"b=QPushButton(title);b.setCheckable","b=QPushButton(ui_tr(title));b.setCheckable")
+    s=replace_once(s,"b.setText(f'{label} ({n})')","b.setText(f'{ui_tr(label)} ({n})')")
+    s=replace_once(s,"p.fontMetrics().elidedText(str(meta),Qt.TextElideMode.ElideRight,width)","p.fontMetrics().elidedText(ui_tr(str(meta)),Qt.TextElideMode.ElideRight,width)")
+    # The toast uses the same rounded, explicitly named button as modal cards.
+    s=replace_once(s,"close=self.button('×',toast.hide);close.setFixedSize(30,30);","close=self.button('',toast.hide,'ghost','close626');close.setFixedSize(30,30);close.setIconSize(QSize(18,18));close.setObjectName('roundedClose');close.setStyleSheet(themed('QPushButton#roundedClose{padding:0px;margin:0px;border:1px solid #41586a;border-radius:10px;background:#223342;} QPushButton#roundedClose:hover{background:#2c465c;}') if self.vars['theme'].get()!='light' else 'QPushButton#roundedClose{padding:0px;margin:0px;border:1px solid #c6d5e0;border-radius:10px;background:#dce8f2;} QPushButton#roundedClose:hover{background:#c8dff1;}');close.setToolTip('Закрыть');")
+    # Release notes can be supplied in both languages by the update manifest.
+    s=replace_once(s,"changelog=str(data.get('changelog') or 'Описание изменений отсутствует')[:4000]","changelog=str(data.get('changelog') or 'Описание изменений отсутствует')[:4000],changelog_en=str(data.get('changelog_en') or '')[:4000]")
+    s=replace_once(s,"notes.setPlainText(item['changelog'])","notes.setPlainText(item.get('changelog_en') or ui_tr(item['changelog']) if QApplication.instance().property('meLanguage')=='en' else item['changelog'])")
+    # Update the application's welcome-release slides for this actual version.
+    s=s.replace('6.3.4-online-update','6.3.6-interface')
+    s=replace_once(s,"slides=[('Индикатор обновления','Пульсирующий индикатор возле настроек напоминает о новой версии.'),('Автоматическая проверка','Проверка GitHub после заставки без устаревшего кеша.'),('Что нового до установки','Список изменений с сервера, сравнение версий и кнопки обновления.')]","slides=[('Докбар слева или справа','Положение панели можно менять в настройках без перезапуска.'),('Английский интерфейс','Выбор языка в настройках. Часть дополнительных сообщений ещё требует перевода.'),('Скруглённые кнопки закрытия','Общие диалоги и уведомления используют единое оформление.')]")
+    s=replace_once(s,"title.setText(slides[i][0]);desc.setText(slides[i][1])","title.setText(ui_tr(slides[i][0]));desc.setText(ui_tr(slides[i][1]))")
+    # Translate dynamic presentation-only text, never user input or storage.
+    for a,b in [('self.status.setText(data)','self.status.setText(ui_tr(data))'),('self.status.setText(value)','self.status.setText(ui_tr(value))'),('self.info.setText(data)','self.info.setText(ui_tr(data))'),('self.estimate.setText(data[1])','self.estimate.setText(ui_tr(data[1]))')]:
+        s=s.replace(a,b)
     # Add English presentation at direct Qt display boundaries without
     # rewriting data literals or Qt signal connections.
     tree=ast.parse(s); lines=s.splitlines(keepends=True)
@@ -566,7 +645,7 @@ def ui_tr_list(values):return [ui_tr(x) for x in values]
     def russian(n):
         return any(isinstance(x,ast.Constant) and isinstance(x.value,str) and re.search('[А-Яа-яЁё]',x.value) for x in ast.walk(n))
     direct={'QLabel','QPushButton','QCheckBox','AnimatedButton','QRadioButton','QGroupBox','QListWidgetItem','QTableWidgetItem'}
-    methods={'setText','setTitle','setWindowTitle','setToolTip','setAccessibleName','setPlaceholderText','setInformativeText','setStatusTip','setWhatsThis','setFormat','setPlainText'}
+    methods={'setText','setTitle','setWindowTitle','setToolTip','setAccessibleName','setPlaceholderText','setInformativeText','setStatusTip','setWhatsThis','setFormat','setPlainText','addAction','addButton'}
     for node in ast.walk(tree):
         if not isinstance(node,ast.Call):continue
         f=node.func;args=node.args
@@ -574,10 +653,12 @@ def ui_tr_list(values):return [ui_tr(x) for x in values]
         if isinstance(f,ast.Name) and f.id in direct and russian(args[0]):wrap(args[0])
         if isinstance(f,ast.Attribute):
             if f.attr in methods and russian(args[0]):wrap(args[0])
-            elif f.attr in ('setHorizontalHeaderLabels','setVerticalHeaderLabels','addItems') and russian(args[0]):wrap(args[0],'ui_tr_list')
-            elif f.attr in ('information','warning','critical','question','getOpenFileName','getSaveFileName','getExistingDirectory','getText','getItem','getInt','getDouble') and isinstance(f.value,ast.Name) and f.value.id in ('QMessageBox','QFileDialog','QInputDialog'):
-                for arg in args[1:3 if f.value.id!='QFileDialog' else 2]:
+            elif f.attr in ('setHorizontalHeaderLabels','setVerticalHeaderLabels') and russian(args[0]):wrap(args[0],'ui_tr_list')
+            elif f.attr=='addItems' and isinstance(f.value,ast.Name) and f.value.id=='sort' and russian(args[0]):wrap(args[0],'ui_tr_list')
+            elif f.attr in ('information','warning','critical','question','getOpenFileName','getOpenFileNames','getSaveFileName','getExistingDirectory','getText','getItem','getInt','getDouble') and isinstance(f.value,ast.Name) and f.value.id in ('QMessageBox','QFileDialog','QInputDialog'):
+                for arg in (args[1:3] if f.value.id!='QFileDialog' else args[1:2]+args[3:4]):
                     if russian(arg):wrap(arg)
+                if f.value.id=='QMessageBox' and len(args)>2 and not russian(args[2]):wrap(args[2])
             elif f.attr=='drawText' and russian(args[-1]):wrap(args[-1])
     # Dynamic updater state stays Russian internally; translate only display.
     for node in ast.walk(tree):
@@ -614,5 +695,5 @@ if __name__=='__main__':
             new.writestr(prefix+'RELEASE_6.3.6.txt','Dockbar position, English UI translation (partial), rounded custom close buttons.\n')
         with zipfile.ZipFile(dst) as z:assert z.testzip() is None
         config['platforms'][key]={'url':f"https://github.com/{os.environ['GH_REPO']}/releases/download/v6.3.6/{dst.name}",'sha256':hashlib.sha256(dst.read_bytes()).hexdigest()}
-    config.update(version='6.3.6',enabled=True,mandatory=False,changelog='Переключатель докбара слева/справа. Английский интерфейс (основные разделы, часть динамических сообщений ещё требует перевода). Скругление кнопок закрытия собственных окон.')
+    config.update(version='6.3.6',enabled=True,mandatory=False,changelog='Переключатель докбара слева/справа. Английский интерфейс (основные разделы, часть динамических сообщений ещё требует перевода). Скругление кнопок закрытия собственных окон.',changelog_en='Left/right dockbar switch. English interface for the main sections; some dynamic messages still need translation. Rounded custom close buttons.')
     Path('latest.json').write_text(json.dumps(config,indent=2,ensure_ascii=False)+'\n')
